@@ -1,39 +1,71 @@
 # Counterfactual MRI Data Augmentation
 
+Counterfactual augmentation of Duke breast MRI, then fat / fibroglandular tissue segmentation.
 
-## Installation
+## Setup
 
-You can install dependencies using pip:
-``` pip install -r requirements.txt```
+```bash
+uv sync
+cp .env.example .env
+```
 
-Download the Duke Breast Dataset with the option descriptive paths and add the path to the file `utils\constants.py` on **MANIFEST_FILE**.
+Set `DATA_ROOT` in `.env`. The Zenodo bundle belongs under `data/zenodo/unpacked`. Download the local DICOM subset with `make download`. That fetches pre-contrast series for the 100 patients that already have segmentations. `make download-all` fetches pre-contrast series for every mapped patient and is not needed for the local experiment.
 
-Then run the script `build_dataset.py` to build the dataset.csv with all the image path information and IAP.
+Then build the tables and 2D masks:
 
-Larger files including some pre-trained model weights, the folder containing the segmented images and some datasets containing the IAP information can be found in [here](https://zenodo.org/records/13495922) After unzipping the file the 5 folders should be moved to the root directory of the repository.
+```bash
+make build
+```
 
-A [Weights & Biases](https://wandb.ai/site) API key is needed to train and run some of the models (because of how logging metrics/plots was implemented). To get one you can create a free account on their website and then add the API key to the file `utils\constants.py`. 
+## Train
 
-## File Paths
-Paths are defined in `utils\constants.py` that may need to be changed.
+Named configs live in `configs/`. `default` is the reference setup for a large GPU and expects the unsegmented patients. `8gb` trains all three stages on the 100 segmented patients, with smaller batches, mixed precision, and gradient accumulation. That is a smaller experiment, not the paper split.
 
--   **MANIFEST_FILE**: Path to the manifest file where the Duke Breast Dataset should be downloaded, default is `/workspace/data`.
--   **SEGMENTATIONS_FILES**: Path where the segmentated 3D images are downloaded, default is `/workspace/segmentations_files`.
--   **SEGMENTATIONS_PATH**: Path where the sliced 2D images will be stored after processing the SEGMENTATIONS_FILES , default is `/workspace/segmentations`.
--   **AUGMENTED_IMAGES_PATH**: Path for storing augmented images, default is `/workspace/aug_images`.
+```bash
+make train-predictor PROFILE=8gb
+make train-diffusion PROFILE=8gb
+make train-seg PROFILE=8gb
+```
 
-## Checkpoints
-Paths are defined in `utils\constants.py` that may need to be changed.
+`NO_AUG=1` trains on real slices only. `AUG_RATIO=0.25` augments a quarter of the training batches.
 
--   **FEATURE_PRED_CHECKPOINT_PATH**: Path to the feature prediction model checkpoint, default is `feature_pred/od902wkw/checkpoints/last.ckpt`.
--   **FEATURE_MOD_CHECKPOINT_PATH**: Path to the feature modification model checkpoint, default is `feature_mod/pamr38jf/checkpoints/last.ckpt`.
--   **SEGMENTATION_CHECKPOINT_PATH**: Path to the segmentation model checkpoint, default is `segmentation-v3/bhwg2k6w/checkpoints/epoch=44-step=1710.ckpt`.
+```bash
+make train-seg PROFILE=8gb NO_AUG=1
+make train-seg PROFILE=8gb AUG_RATIO=0.25
+```
 
+A custom file works the same way:
 
-## Training and Evaluating
+```bash
+make train-predictor CONFIG=configs/8gb.yaml
+```
 
-To train the models the first model needs to be trained by running the `train_feature_pred_model.py` script file and then changing the **FEATURE_PRED_CHECKPOINT_PATH** path in `utils\constants.py` to the path of the checkpoint of the model trained.
-Then the script `train_feature_mod_model.py` should be used to train the cDDGM and the path **FEATURE_MOD_CHECKPOINT_PATH** changed to the model wheights checkpoint created.
-Finally to train a segmentation model the `train_seg_model.py` should be used but it will train multiple models according to a grid search of *steps* and *gs* that can be changed inside the script.
+`make train-diffusion-resume` loads the Zenodo diffusion checkpoint and trains again.
 
-The test evaluation is also run when running the training scripts, but to evaluate further cDDGM image modifications the notebook `Eval FeatureModModel.ipynb` can be used.
+If a local train is cancelled or aborts, continue the newest `last.ckpt` for that stage:
+
+```bash
+make train-predictor PROFILE=8gb CONTINUE=1
+make train-diffusion PROFILE=8gb CONTINUE=1
+make train-seg PROFILE=8gb CONTINUE=1
+```
+
+## Track experiments
+
+```bash
+make mlflow-ui
+```
+
+Open `http://127.0.0.1:5000`. Each run stores the config, git commit, metrics, plots, and checkpoint. The registry aliases `current` for `predictor`, `diffusion`, and `segmentation`.
+
+## Evaluate
+
+Test the newest local diffusion checkpoint without training. Results log to that same MLflow run. `SUBSET=0.1` keeps 10% of the slices.
+
+```bash
+make test-diffusion PROFILE=8gb SUBSET=0.1
+make eval-feature-mod PROFILE=8gb
+make eval-seg PROFILE=8gb
+```
+
+Pass a checkpoint with `--checkpoint` on the underlying scripts. That value can be a file, an MLflow URI such as `models:/diffusion@current`, or a run id. The notebooks in `notebooks/` are analysis and evaluation. `Eval FeatureModModel.ipynb` can point at a config and at Zenodo or MLflow checkpoint paths.

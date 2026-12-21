@@ -1,0 +1,65 @@
+# 8 GB profile. All three stages train on the 100 patients that have segmentations,
+# with smaller batches. This is not the paper split.
+# Default hyperparameters stay in configs/default.yaml.
+profile: 8gb
+spatial_size: [224, 224]
+seed: 123
+slices_bound: 20
+percentile_norm: [10, 99]
+clip_intensity: false
+cache_rate: 1.0
+
+patient_subset: segmented
+splits:
+  train: 0.75
+  val: 0.10
+  test: 0.15
+  seg_train: 0.75
+  seg_val: 0.25
+  seg_test: 0.0
+
+features:
+  - Manufacturer Model Name
+  - Scan Options
+  - Field Strength (Tesla)
+  - Flip Angle
+  - Slice Thickness
+  - TE (Echo Time)
+  - TR (Repetition Time)
+
+feature_pred:
+  batch_size: 256
+  max_epochs: 50
+  lr: 1.0e-5
+  weight_decay: 1.0e-4
+  precision: 16-mixed
+  accumulate_grad_batches: 2
+
+feature_mod:
+  batch_size: 4
+  test_batch_size: 16
+  max_epochs: 15
+  precision: 16-mixed
+  accumulate_grad_batches: 8
+  lr: 1.0e-4
+  weight_decay: 1.0e-3
+  features_dropout: 0.15
+  num_train_timesteps: 1000
+  schedule: cosine
+  num_channels: [64, 64, 128, 128, 256, 256]
+  num_res_blocks: 2
+
+augmentation:
+  guidance_scale: 3
+  steps: 50
+  aug_ratio: 1
+
+segmentation:
+  batch_size: 128
+  max_epochs: 600
+  lr: 2.0e-3
+  weight_decay: 1.0e-3
+  precision: 16-mixed
+  accumulate_grad_batches: 2
+  channels: [32, 64, 128, 256, 512, 512]
+  labels: [Background, Fat, FGT]

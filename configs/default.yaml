@@ -1,0 +1,60 @@
+# Default profile, matching Morão et al., MIDL 2025.
+# Full experiment settings, sized for a large GPU.
+profile: default
+spatial_size: [224, 224]
+seed: 123
+slices_bound: 20
+percentile_norm: [10, 99]
+clip_intensity: false
+cache_rate: 1.0
+
+# Predictor and diffusion train on patients without segmentations.
+# Segmentation trains on the patients that have masks.
+splits:
+  train: 0.75
+  val: 0.10
+  test: 0.15
+  seg_train: 0.75
+  seg_val: 0.25
+  seg_test: 0.0
+
+features:
+  - Manufacturer Model Name
+  - Scan Options
+  - Field Strength (Tesla)
+  - Flip Angle
+  - Slice Thickness
+  - TE (Echo Time)
+  - TR (Repetition Time)
+
+feature_pred:
+  batch_size: 512
+  max_epochs: 200
+  lr: 1.0e-5
+  weight_decay: 1.0e-4
+
+feature_mod:
+  batch_size: 32
+  max_epochs: 15
+  precision: 16-mixed
+  lr: 1.0e-4
+  weight_decay: 1.0e-3
+  features_dropout: 0.15
+  num_train_timesteps: 1000
+  schedule: cosine
+  num_channels: [64, 64, 128, 128, 256, 256]
+  num_res_blocks: 2
+
+# Setting used to generate counterfactual augmentation images.
+augmentation:
+  guidance_scale: 3
+  steps: 50
+  aug_ratio: 1
+
+segmentation:
+  batch_size: 256
+  max_epochs: 600
+  lr: 2.0e-3
+  weight_decay: 1.0e-3
+  channels: [32, 64, 128, 256, 512, 512]
+  labels: [Background, Fat, FGT]
