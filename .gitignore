@@ -1,0 +1,47 @@
+# Local data, weights, and generated artifacts
+.worktrees/
+data/
+datasets/
+segmentations/
+segmentations_files/
+segmentation_files/
+aug_images/
+feature_pred/
+feature_mod/
+segmentation-v3/
+*.ckpt
+*.pt
+*.nii
+*.nii.gz
+*.dcm
+
+# Secrets and machine config
+.env
+.env.*
+!.env.example
+
+# Experiment tracking
+wandb/
+mlruns/
+mlartifacts/
+mlflow.db
+mlflow.db-*
+lightning_logs/
+/[0-9]*/
+
+# Local process notes and agent scratch
+docs/
+AGENTS.md
+.claude/
+.cursor/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+.pytest_cache/
+
+# Notebooks
+.ipynb_checkpoints/
